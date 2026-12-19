@@ -4,7 +4,7 @@
 import { verifyToken, signToken } from "./crypto";
 import { handleMockEcom } from "./mock-ecom";
 import { registerTenant, type TenantInput } from "./tenant";
-import { tenantFormPage, resultPage, webhookHintPage, escapeHtml } from "./pages";
+import { tenantFormPage, resultPage, webhookHintPage, escapeHtml, adminHomePage } from "./pages";
 
 export { TenantDO } from "./tenant";
 export { UserAgentDO } from "./agent";
@@ -62,6 +62,10 @@ async function handleRegister(request: Request, env: Env): Promise<Response> {
 async function handleAdmin(request: Request, env: Env, url: URL): Promise<Response> {
 	const path = url.pathname;
 
+	if (path === "/admin" && request.method === "GET") {
+		const listed = await env.BUCKET.list({ prefix: "tenants/", include: ["customMetadata"] });
+		return html(adminHomePage(listed.objects.map((o) => o.customMetadata ?? {})));
+	}
 	if (path === "/admin/tenants" && request.method === "GET") {
 		const listed = await env.BUCKET.list({ prefix: "tenants/", include: ["customMetadata"] });
 		const tenants = listed.objects.map((o) => ({
@@ -90,7 +94,11 @@ async function handleAdmin(request: Request, env: Env, url: URL): Promise<Respon
 	}
 	if (path === "/admin/invites" && request.method === "POST") {
 		const token = await signToken(env, { t: "inv", exp: Date.now() + INVITE_TTL_MS });
-		return Response.json({ url: `${env.PUBLIC_BASE_URL}/invite/${token}`, expiresInMs: INVITE_TTL_MS });
+		const inviteUrl = `${env.PUBLIC_BASE_URL}/invite/${token}`;
+		if ((request.headers.get("Content-Type") ?? "").includes("application/json")) {
+			return Response.json({ url: inviteUrl, expiresInMs: INVITE_TTL_MS });
+		}
+		return html(resultPage("Invite link (valid 5 minutes)", `<p><code>${escapeHtml(inviteUrl)}</code></p><p><a href="/admin">Back</a></p>`));
 	}
 	if (path === "/admin/schedules" && request.method === "POST") {
 		const body = await parseBody(request);
@@ -149,7 +157,7 @@ export default {
 			return Response.json(result.body, { status: result.status });
 		}
 
-		if (path.startsWith("/admin/")) {
+		if (path === "/admin" || path.startsWith("/admin/")) {
 			// Cloudflare Access authenticates /admin* at the edge; also verify
 			// the audience in-band so a mis-scoped app cannot slip through.
 			if (!ctx.access || ctx.access.aud !== env.ACCESS_AUD) {
