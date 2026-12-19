@@ -1,0 +1,6 @@
+.env.e2e
+.dev.vars
+node_modules/
+.wrangler/
+worker-configuration.d.ts
+.DS_Store

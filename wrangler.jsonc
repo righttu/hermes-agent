@@ -1,0 +1,62 @@
+{
+	"$schema": "./node_modules/wrangler/config-schema.json",
+	"name": "hermes-agent",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-12-19",
+	"account_id": "ebc4f70211dc33165a239c6018da8e2d",
+	"workers_dev": false,
+	"routes": [
+		{
+			"pattern": "hermes-agent.righttu.uk",
+			"custom_domain": true,
+		},
+	],
+	"vars": {
+		"PUBLIC_BASE_URL": "https://hermes-agent.righttu.uk",
+		"AI_GATEWAY_ID": "hermes-agent",
+		"HERMES_MODEL": "@cf/deepseek-ai/deepseek-v4.1-flash-1214",
+		"IDLE_TIMEOUT_MS": "120000",
+		"ACCESS_AUD": "69417bfcd422e8a9f4512b07c70c7bc3bd05bc734820506bc856c0653bb8b3cc",
+		// Empty = call the in-process /mock-ecom handler; set to a real API base to switch backends.
+		"ECOM_API_BASE_URL": "",
+	},
+	"ai": {
+		"binding": "AI",
+	},
+	"r2_buckets": [
+		{
+			"binding": "BUCKET",
+			"bucket_name": "ecompilot-storage",
+		},
+	],
+	"durable_objects": {
+		"bindings": [
+			{ "name": "TENANT", "class_name": "TenantDO" },
+			{ "name": "USER_AGENT", "class_name": "UserAgentDO" },
+		],
+	},
+	"exports": {
+		"TenantDO": { "type": "durable-object", "storage": "sqlite" },
+		"UserAgentDO": { "type": "durable-object", "storage": "sqlite" },
+	},
+	"containers": [
+		{
+			"class_name": "UserAgentDO",
+			"scheduling_policy": "durable_object",
+			"images": {
+				"base": {
+					"dockerfile": "./container/Dockerfile",
+				},
+			},
+		},
+	],
+	"secrets": {
+		"required": ["MASTER_KEK"],
+	},
+	"access": {
+		"dev": {
+			"aud": "69417bfcd422e8a9f4512b07c70c7bc3bd05bc734820506bc856c0653bb8b3cc",
+			"identity": { "email": "admin@righttu.uk" },
+		},
+	},
+}
