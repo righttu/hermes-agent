@@ -76,13 +76,18 @@ export function webhookHintPage(webhookUrl: string): string {
 
 export function adminHomePage(tenants: Record<string, string>[]): string {
 	const rows = tenants
-		.map((t) => `<tr><td>${escapeHtml(t.platform ?? "")}</td><td>${escapeHtml(t.appId ?? "")}</td><td>${escapeHtml(t.planTier ?? "")}</td><td>${escapeHtml(new Date(Number(t.createdAt)).toISOString())}</td></tr>`)
+		.map((t) => {
+			const platform = escapeHtml(t.platform ?? "");
+			const appId = escapeHtml(t.appId ?? "");
+			const confirmAppId = appId.replaceAll("'", "\\'");
+			return `<tr><td>${platform}</td><td>${appId}</td><td>${escapeHtml(t.planTier ?? "")}</td><td>${escapeHtml(new Date(Number(t.createdAt)).toISOString())}</td><td><form method="post" action="/admin/tenants/${platform}/${appId}/delete" onsubmit="return confirm('Delete tenant ${confirmAppId} and all its users\\' data?')"><button type="submit">Delete</button></form></td></tr>`;
+		})
 		.join("");
 	return resultPage(
 		"EcomPilot admin",
 		`<h2>Tenants</h2>
 <table border="1" cellpadding="6" style="border-collapse:collapse">
-<tr><th>Platform</th><th>App ID</th><th>Plan</th><th>Created</th></tr>${rows || '<tr><td colspan="4">No tenants yet</td></tr>'}
+<tr><th>Platform</th><th>App ID</th><th>Plan</th><th>Created</th><th></th></tr>${rows || '<tr><td colspan="5">No tenants yet</td></tr>'}
 </table>
 <p><a href="/admin/tenants/new">Register a tenant</a></p>
 <form method="post" action="/admin/invites"><button type="submit">Generate invite link (5 min)</button></form>`,

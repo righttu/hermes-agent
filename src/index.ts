@@ -24,6 +24,37 @@ function agentStub(env: Env, platform: string, appId: string, openId: string) {
 	return env.USER_AGENT.get(env.USER_AGENT.idFromName(`${platform}:${appId}:${openId}`));
 }
 
+async function deletePrefix(env: Env, prefix: string): Promise<number> {
+	let deleted = 0;
+	let cursor: string | undefined;
+	do {
+		const page = await env.BUCKET.list({ prefix, cursor });
+		if (page.objects.length > 0) {
+			await env.BUCKET.delete(page.objects.map((o) => o.key));
+			deleted += page.objects.length;
+		}
+		cursor = page.truncated ? page.cursor : undefined;
+	} while (cursor);
+	return deleted;
+}
+
+// Fully removes a tenant: its users' UserAgentDOs (containers, storage,
+// schedules), its TenantDO storage, and all its R2 objects.
+async function deleteTenant(env: Env, platform: string, appId: string) {
+	const tenant = tenantStub(env, platform, appId);
+	const users = await tenant.listUsers();
+	for (const user of users) {
+		await agentStub(env, platform, appId, user.openId).wipe();
+	}
+	await tenant.wipe();
+	let objects = 0;
+	for (const prefix of [`state/${platform}/${appId}/`, `artifacts/${platform}/${appId}/`]) {
+		objects += await deletePrefix(env, prefix);
+	}
+	await env.BUCKET.delete(`tenants/${platform}/${appId}`);
+	return { deleted: `${platform}:${appId}`, users: users.length, objects };
+}
+
 async function parseBody(request: Request): Promise<Record<string, string>> {
 	const contentType = request.headers.get("Content-Type") ?? "";
 	if (contentType.includes("application/json")) {
@@ -83,9 +114,17 @@ async function handleAdmin(request: Request, env: Env, url: URL): Promise<Respon
 	const tenantMatch = path.match(/^\/admin\/tenants\/(feishu|lark)\/([^/]+)$/);
 	if (tenantMatch && request.method === "DELETE") {
 		const [, platform, appId] = tenantMatch;
-		await tenantStub(env, platform, appId).wipe();
-		await env.BUCKET.delete(`tenants/${platform}/${appId}`);
-		return Response.json({ deleted: `${platform}:${appId}` });
+		return Response.json(await deleteTenant(env, platform, appId));
+	}
+	// HTML forms cannot send DELETE, so the admin page posts here instead.
+	const tenantDeleteMatch = path.match(/^\/admin\/tenants\/(feishu|lark)\/([^/]+)\/delete$/);
+	if (tenantDeleteMatch && request.method === "POST") {
+		const [, platform, appId] = tenantDeleteMatch;
+		const result = await deleteTenant(env, platform, appId);
+		if ((request.headers.get("Content-Type") ?? "").includes("application/json")) {
+			return Response.json(result);
+		}
+		return new Response(null, { status: 303, headers: { Location: "/admin" } });
 	}
 	const usersMatch = path.match(/^\/admin\/tenants\/(feishu|lark)\/([^/]+)\/users$/);
 	if (usersMatch && request.method === "GET") {

@@ -168,6 +168,17 @@ export class UserAgentDO extends DurableObject<Env> {
 		};
 	}
 
+	// Tenant deletion: drop everything this user ever had. Container snapshots
+	// cannot be deleted via the API (they expire after ~30 days), so dropping
+	// the record is all we can do.
+	async wipe(): Promise<void> {
+		if (this.ctx.container?.running) {
+			await this.ctx.container.destroy("tenant wipe").catch(() => undefined);
+		}
+		await this.ctx.storage.deleteAlarm();
+		await this.ctx.storage.deleteAll();
+	}
+
 	async forceColdRestore(): Promise<void> {
 		await this.ctx.storage.delete("snapshot");
 		await this.ctx.storage.put("forceCold", true);
