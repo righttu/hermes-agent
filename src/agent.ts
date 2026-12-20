@@ -23,7 +23,7 @@ export interface EnqueueInput {
 }
 
 export interface ScheduleInput {
-	chatId: string;
+	chatId?: string;
 	prompt: string;
 	at?: number;
 	everyMinutes?: number;
@@ -132,10 +132,13 @@ export class UserAgentDO extends DurableObject<Env> {
 	}
 
 	async addSchedule(input: ScheduleInput): Promise<{ id: string; at: number }> {
+		// The tasks gateway omits chatId: deliver to the chat that asked.
+		const chatId = input.chatId ?? (await this.ctx.storage.get<Task>("current"))?.chatId;
+		if (!chatId) throw new Error("no chat to deliver to");
 		const schedules = (await this.ctx.storage.get<Schedule[]>("schedules")) ?? [];
 		const schedule: Schedule = {
 			id: crypto.randomUUID(),
-			chatId: input.chatId,
+			chatId,
 			prompt: input.prompt,
 			at: input.at ?? Date.now() + (input.everyMinutes ?? 60) * 60_000,
 			everyMinutes: input.everyMinutes,
@@ -387,6 +390,7 @@ export class UserAgentDO extends DurableObject<Env> {
 			await container.interceptOutboundHttp("llm.internal", this.ctx.exports.LlmGateway({ props }));
 			await container.interceptOutboundHttp("ecom.internal", this.ctx.exports.EcomGateway({ props }));
 			await container.interceptOutboundHttp("files.internal", this.ctx.exports.FilesGateway({ props }));
+			await container.interceptOutboundHttp("tasks.internal", this.ctx.exports.TasksGateway({ props }));
 
 			const env = {
 				CUSTOM_BASE_URL: "http://llm.internal/v1",

@@ -8,7 +8,7 @@ import { tenantFormPage, resultPage, webhookHintPage, escapeHtml, adminHomePage 
 
 export { TenantDO } from "./tenant";
 export { UserAgentDO } from "./agent";
-export { LlmGateway, EcomGateway, FilesGateway } from "./gateways";
+export { LlmGateway, EcomGateway, FilesGateway, TasksGateway } from "./gateways";
 
 const INVITE_TTL_MS = 5 * 60 * 1000;
 

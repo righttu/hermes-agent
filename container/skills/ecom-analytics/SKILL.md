@@ -58,3 +58,21 @@ real link to the final card, so you never have to copy it.
 
 Concise Chinese summary of findings only. Do NOT repeat the report URL in
 your answer — the system attaches it for you.
+
+## 定时 / 延时任务
+
+用户要求"X 分钟后""明天 9 点""每天 / 每周"做某件事时，用平台的定时接口创建任务。
+平台会在到点时唤醒你执行，并把结果推送到当前会话。
+不要启动后台进程、不要 sleep 等待、不要使用 cronjob 工具——容器空闲后会停止，这些都会丢失。
+
+```bash
+curl -s -X POST http://tasks.internal/schedules \
+  -H 'Content-Type: application/json' \
+  -d '{"prompt": "查询 TikTok 美国站 home_living 类目 30 天销量 Top3 商品", "delay_minutes": 20}'
+```
+
+- 相对时间用 `delay_minutes`；具体时间用 `at`，ISO 8601 带时区，例如 `2026-12-21T09:00:00+08:00`。
+  用户没说时区时按北京时间（+08:00）；先运行 `TZ=Asia/Shanghai date '+%F %T %z'` 确认当前时间。
+- 周期任务另加 `every_minutes`（例如每天 = 1440）。
+- `prompt` 写到点要做的事本身，不含时间词，并写全平台、国家、类目等条件——到点执行时看不到这次对话。
+- 创建成功后，用北京时间告诉用户何时执行、结果会推送到这里；不要现在就执行这个查询。
