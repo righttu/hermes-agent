@@ -16,7 +16,9 @@ import io
 import json
 import os
 import shutil
+import signal
 import subprocess
+import sys
 import tarfile
 import threading
 import time
@@ -162,6 +164,8 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main() -> None:
+	# PID 1 ignores SIGTERM unless a handler is installed; exit 0 so an idle stop is not reported as a failure.
+	signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
 	sync_skills()
 	server = ThreadingHTTPServer(("0.0.0.0", 8080), Handler)
 	print(json.dumps({"event": "bridge_listening", "port": 8080}), flush=True)

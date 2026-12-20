@@ -10,6 +10,8 @@ import { cards } from "./tenant";
 const HEALTH_TIMEOUT_SNAPSHOT_MS = 45_000;
 const HEALTH_TIMEOUT_COLD_MS = 60_000;
 const INACTIVITY_GRACE_MS = 5 * 60 * 1000;
+const STOP_GRACE_MS = 10_000;
+const SIGTERM = 15;
 const SHARE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 // The DO's own identity comes from ctx.id.name, so inputs carry no
@@ -504,6 +506,9 @@ export class UserAgentDO extends DurableObject<Env> {
 			console.error(JSON.stringify({ event: "snapshot_failed", error: String(error) }));
 			await this.ctx.storage.delete("snapshot");
 		}
-		await container.destroy("idle sleep");
+		// Graceful stop per the Containers docs: SIGTERM, wait, then force.
+		container.signal(SIGTERM);
+		await Promise.race([container.monitor().catch(() => undefined), delay(STOP_GRACE_MS)]);
+		if (container.running) await container.destroy("idle sleep");
 	}
 }
