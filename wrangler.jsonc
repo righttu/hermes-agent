@@ -5,6 +5,9 @@
 	"compatibility_date": "2026-12-19",
 	"account_id": "ebc4f70211dc33165a239c6018da8e2d",
 	"workers_dev": false,
+	"observability": {
+		"enabled": true,
+	},
 	"routes": [
 		{
 			"pattern": "hermes-agent.righttu.uk",
