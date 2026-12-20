@@ -35,7 +35,7 @@ export function tenantFormPage(title: string, action: string): string {
 	<label>App Secret</label><input name="app_secret" required>
 	<label>Verification Token</label><input name="verification_token" required>
 	<label>Encrypt Key (optional)</label><input name="encrypt_key">
-	<label>E-commerce API Key</label><input name="ecom_api_key" required placeholder="ek_...">
+	<label>E-commerce API Key</label><input name="ecom_api_key" required pattern="ek_[A-Za-z0-9]{16,}" title="ek_ followed by at least 16 letters or digits" placeholder="ek_...">
 	<label>Plan Tier</label>
 	<select name="plan_tier"><option value="starter">starter</option><option value="pro">pro</option><option value="enterprise">enterprise</option></select>
 	<button type="submit">Register tenant</button>
